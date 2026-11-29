@@ -170,6 +170,10 @@ private:
     uint16_t getStripLength(StripId strip) const;
     void setLed(StripId strip, int16_t index, uint8_t r, uint8_t g, uint8_t b);
     void clearExpandedRegion(uint8_t position, const LedMapping* mapping);
+    // Whether the position may light LEDs beyond its core: a success
+    // expansion, a gauge or a bar. A command that draws the core alone (SHOW,
+    // SUCCESS, FAIL, BLINK) has to clear that region first.
+    bool coversRings(uint8_t position) const;
     void setCoreColor(uint8_t position, uint8_t r, uint8_t g, uint8_t b);
     // Widest the green block reaches, in physical LEDs from the center: the
     // core's half width plus the success expansion rings.

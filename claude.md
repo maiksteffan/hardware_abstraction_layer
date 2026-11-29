@@ -46,7 +46,7 @@ Current versions ([include/Config.h](include/Config.h)):
 
 | Constant | Value |
 |---|---|
-| `FIRMWARE_VERSION` | `1.10.0` |
+| `FIRMWARE_VERSION` | `1.10.1` |
 | `PROTOCOL_VERSION` | `3` (H01..H{holdCount} 3-char position tokens, per active board profile) |
 | `BOARD_TYPE` | `ESP32_S3_DEVKITC_1` (overridable per build env) |
 
@@ -327,7 +327,7 @@ the remaining percentage down and the block shrinks with it. The value is
 **absolute**, not a step up or down, so a dropped command is
 corrected by the next one, and the firmware keeps no timer: it never decides
 when the hold time is over. `PositionState::GAUGE` is a static state — `SHOW`,
-`SUCCESS`, `FAIL`, `HIDE` and `HIDE_ALL` clear it like an expanded block, and
+`SUCCESS`, `FAIL`, `BLINK`, `HIDE` and `HIDE_ALL` clear it like an expanded block, and
 the snake repaints over it as usual.
 
 `SHOW_GAUGE <pos> <percent>` (since 1.7.0) is the same gauge in the SHOW
@@ -357,7 +357,7 @@ bar about every 40 ms.
 Both share `LedController::bar()` and `PositionState::BAR`, a static state
 like `GAUGE`: the color is kept as the core color (so switching between blue
 and green, or to a gauge, repaints the whole block), it is cleared by `SHOW`,
-`SUCCESS`, `FAIL`, `HIDE` and `HIDE_ALL`, and covers the full block for the
+`SUCCESS`, `FAIL`, `BLINK`, `HIDE` and `HIDE_ALL`, and covers the full block for the
 snake. The firmware keeps no timer. The Pi uses `SHOW_BAR` when `INFO` lists
 `features=showbar` and `HOLD_BAR` when it lists `features=holdbar`, else the
 stepped gauges.
@@ -495,7 +495,7 @@ queue is full the firmware answers `BUSY [#id]` and the Pi retries (3×).
 | Command | Reply |
 |---|---|
 | `PING [#id]` | `ACK PING [#id]` |
-| `INFO [#id]` | `INFO firmware=1.10.0 protocol=3 board=ESP32_S3_DEVKITC_1 profiles=v1,v2,dev-5hold default=v1 features=snake,holdgauge,ledoffset,sensitivity,sensordiag,showgauge,showbar,holdbar boardVersion=v1 holds=34 [#id]` (also emitted unsolicited at boot: once as a banner without `boardVersion`/`holds`, once resolved before `HARDWARE INITIALISED`) |
+| `INFO [#id]` | `INFO firmware=1.10.1 protocol=3 board=ESP32_S3_DEVKITC_1 profiles=v1,v2,dev-5hold default=v1 features=snake,holdgauge,ledoffset,sensitivity,sensordiag,showgauge,showbar,holdbar boardVersion=v1 holds=34 [#id]` (also emitted unsolicited at boot: once as a banner without `boardVersion`/`holds`, once resolved before `HARDWARE INITIALISED`) |
 | `BOARD_VERSION <slug>` | `ACK BOARD_VERSION <slug> holds=<n>` — **boot only**, see 2.4. Unknown slug → `ERR unknown_board_version <slug> [<available>]`; missing slug → `ERR bad_format` |
 | `SCAN [#id]` | `SCANNED [H01,H02,...] [#id]` — comma-separated, no spaces, only inputs whose parent sensor initialized |
 | `TRACK [#id]` | `ACK TRACK [#id]`, `TRACK length=<L1+L2> width=<ledPositionWidth>`, one `TRACK_HOLD <pos> <t>` per hold (`<t>,<t_mirror>` for a mirrored hold, primary first; with the hold's `LED_OFFSET` applied), `DONE TRACK [#id]`. Written straight to serial after draining the event queue (too long for one event, too many lines for the queue); touch events may interleave between lines |
@@ -792,6 +792,7 @@ hardware_abstraction_layer/
 
 | Version | Change |
 |---|---|
+| 1.10.1 | `BLINK` clears a gauge or a bar like `SHOW` and `FAIL` do. `blink()` cleared only a success expansion, so on a hold showing `HOLD_GAUGE`, `SHOW_GAUGE`, `SHOW_BAR` or `HOLD_BAR` only the core blinked, the outer LEDs stayed lit, and after `STOP_BLINK` they stood there with the hold already off. `SHOW`, `SUCCESS`, `FAIL` and `BLINK` now ask one `coversRings()` which states reach past the core. The Pi sends no `BLINK` on a gauge today; protocol unchanged |
 | 1.10.0 | Removes five commands no Pi version sends any more: `EXPAND_STEP`, `CONTRACT_STEP` (never sent), `CONTRACT` (last sent before the first versioned Pi release), `MENUE_CHANGE` (last sent by Pi software before 1.4.20, in its LED test only) and `EXPECT_ANY` (never sent; `EXPECT_ANY_EXCEPT` with an empty list does the same). They answer `ERR unknown_action` now. Gone with them: `PositionState::CONTRACTING`, the expansion radius of `SHOWN` (only `EXPAND_STEP` set it), the menu-change sweep and `LED_MENU_CHANGE_STEP_MS`. `TouchController::setExpectAny()` stays as the internal any-hold expectation. Every other command is unchanged |
 | 1.9.0 | Gauges without steps, under names that say what they are: `SHOW_BAR <pos> <0-1000>` (the blue bar, what 1.8.x called `FUSE`) and new `HOLD_BAR <pos> <0-1000>`, the same bar in green for the hold-time gauge - the `HOLD_GAUGE` block per mille, the LED at its end dimmed. Both go through `LedController::bar()` and `PositionState::BAR`, keeping the bar's color as the core color like `gauge()` does; geometry in `BarGauge.h` (was `FuseGauge.h`). `INFO` announces `features=showbar,holdbar`; `FUSE` and `features=fuse` are gone - they only ever shipped in the test releases 1.8.0/1.8.1 from an unmerged branch, and the Pi falls back to `SHOW_GAUGE` on those. Every other command is unchanged |
 | 1.8.1 | `FUSE` draws a plain blue bar: the spark and its flicker are gone, the bar still shrinks without steps (the LED at its end dimmed, its cover squared). On the wall the spark read as a fuse animation where a shrinking bar was wanted. `FUSE` is a static state again - no timer, no frames of its own; `LED_FUSE_FLICKER_*` and `COLOR_FUSE_SPARK_*` are gone. Command, values and `features=fuse` unchanged |

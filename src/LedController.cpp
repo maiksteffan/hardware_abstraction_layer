@@ -117,10 +117,7 @@ bool LedController::show(uint8_t position) {
     const LedMapping* mapping = getMapping(position);
     if (!mapping) return false;
     
-    if (m_positions[position].state == PositionState::ANIMATING ||
-        m_positions[position].state == PositionState::EXPANDED ||
-        m_positions[position].state == PositionState::GAUGE ||
-        m_positions[position].state == PositionState::BAR) {
+    if (coversRings(position)) {
         clearExpandedRegion(position, mapping);
     }
     
@@ -178,10 +175,7 @@ bool LedController::success(uint8_t position) {
     if (!mapping) return false;
     
     // If this position was already animating/expanded, clear its old region first
-    if (m_positions[position].state == PositionState::ANIMATING ||
-        m_positions[position].state == PositionState::EXPANDED ||
-        m_positions[position].state == PositionState::GAUGE ||
-        m_positions[position].state == PositionState::BAR) {
+    if (coversRings(position)) {
         clearExpandedRegion(position, mapping);
     } else if (m_positions[position].state == PositionState::SHOWN ||
                m_positions[position].state == PositionState::BLINKING) {
@@ -206,10 +200,7 @@ bool LedController::fail(uint8_t position) {
     const LedMapping* mapping = getMapping(position);
     if (!mapping) return false;
     
-    if (m_positions[position].state == PositionState::ANIMATING ||
-        m_positions[position].state == PositionState::EXPANDED ||
-        m_positions[position].state == PositionState::GAUGE ||
-        m_positions[position].state == PositionState::BAR) {
+    if (coversRings(position)) {
         clearExpandedRegion(position, mapping);
     }
     
@@ -230,8 +221,9 @@ bool LedController::blink(uint8_t position) {
     const LedMapping* mapping = getMapping(position);
     if (!mapping) return false;
     
-    if (m_positions[position].state == PositionState::ANIMATING ||
-        m_positions[position].state == PositionState::EXPANDED) {
+    // A gauge or a bar reaches past the core like an expansion: left lit, its
+    // outer LEDs stayed on through the blink and after STOP_BLINK
+    if (coversRings(position)) {
         clearExpandedRegion(position, mapping);
     }
     
@@ -731,6 +723,18 @@ void LedController::clearExpandedRegion(uint8_t position, const LedMapping* mapp
     const int16_t clearRadius = (int16_t)LED_SUCCESS_EXPANSION_RADIUS;
     for (int16_t offset = -clearRadius; offset <= clearRadius; offset++) {
         paint(position, offset, COLOR_OFF_R, COLOR_OFF_G, COLOR_OFF_B);
+    }
+}
+
+bool LedController::coversRings(uint8_t position) const {
+    switch (m_positions[position].state) {
+        case PositionState::ANIMATING:
+        case PositionState::EXPANDED:
+        case PositionState::GAUGE:
+        case PositionState::BAR:
+            return true;
+        default:
+            return false;
     }
 }
 
